@@ -80,13 +80,28 @@
         </div>
         <div class="tool-group draw-tools">
           <button class="btn btn-draw active" id="textModeBtn" type="button">✎ লেখা</button>
-          <button class="btn btn-draw" id="drawModeBtn" type="button">✏ আঁকা</button>
+          <button class="btn btn-draw" id="drawModeBtn" type="button">✏ কলম</button>
           <label class="tool-label" for="drawColor">পেন</label>
           <input id="drawColor" class="color-picker" type="color" value="#1e63d5">
           <label class="tool-label" for="brushSize">সাইজ</label>
           <input id="brushSize" type="range" min="1" max="20" value="3">
           <button class="btn btn-light" id="eraserBtn" type="button">ইরেজার</button>
           <button class="btn btn-light" id="clearDrawingBtn" type="button">আঁকা মুছুন</button>
+        </div>
+        <div class="tool-group image-tools">
+          <button class="btn btn-draw" id="addImageBtn" type="button">🖼 ছবি যোগ করো</button>
+          <input id="imageInput" type="file" accept="image/*" multiple hidden>
+          <span class="tool-label">ছবি টেনে সরাও • কোণা ধরে ছোট-বড় করো</span>
+        </div>
+        <div class="tool-group shape-tools">
+          <button class="btn btn-draw" id="shapeModeBtn" type="button">△ আকার</button>
+          <select id="shapeType" aria-label="জ্যামিতিক আকার"><optgroup label="জ্যামিতি সরঞ্জাম"><option value="ray">রশ্মি (শুরু বিন্দুসহ)</option><option value="segment">রেখাংশ (দুই প্রান্তে বিন্দু)</option><option value="point">বিন্দু</option><option value="angle">কোণ (ডিগ্রিসহ)</option><option value="ruler">স্কেল (cm)</option><option value="protractor">চাঁদা (প্রটেক্টর)</option></optgroup><option value="line">সরলরেখা</option><option value="arrow">তীর</option><option value="darrow">দুই মুখী তীর</option><option value="rect">আয়তক্ষেত্র</option><option value="square">বর্গক্ষেত্র</option><option value="rounded">গোল কোণা আয়ত</option><option value="circle">বৃত্ত</option><option value="ellipse">উপবৃত্ত</option><option value="semicircle">অর্ধবৃত্ত</option><option value="triangle">ত্রিভুজ (সমদ্বিবাহু)</option><option value="eqtriangle">সমবাহু ত্রিভুজ</option><option value="rtriangle">সমকোণী ত্রিভুজ</option><option value="rhombus">রম্বস</option><option value="parallelogram">সামান্তরিক</option><option value="trapezoid">ট্রাপিজিয়াম</option><option value="pentagon">পঞ্চভুজ</option><option value="hexagon">ষড়ভুজ</option><option value="octagon">অষ্টভুজ</option><option value="star">তারা</option><option value="plus">যোগ চিহ্ন</option><option value="heart">হৃদয়</option></select>
+          <label class="tool-label"><input type="checkbox" id="shapeFill"> রং ভরো</label>
+          <input id="fillColor" class="color-picker" type="color" value="#fff176" title="ভরাটের রং">
+          <label class="tool-label"><input type="checkbox" id="shapeDash"> ডটেড</label>
+          <label class="tool-label" title="বর্গ/বৃত্ত বা ৪৫° সোজা রেখা"><input type="checkbox" id="shapeLock"> সমান অনুপাত</label>
+          <label class="tool-label" title="কোণ আঁকার ডিগ্রি">কোণ <input type="number" id="angleDeg" value="60" min="1" max="359" style="width:48px;font-size:11px">°</label>
+          <button class="btn btn-light" id="undoDrawBtn" type="button">↶ আঁকা Undo</button>
         </div>
       </div>
 
