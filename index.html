@@ -92,6 +92,14 @@
           <input id="imageInput" type="file" accept="image/*" multiple hidden>
           <span class="tool-label">ছবি টেনে সরাও • কোণা ধরে ছোট-বড় করো</span>
         </div>
+
+        <!-- NEW: Floating Text -->
+        <div class="tool-group text-tools">
+          <button class="btn btn-draw" id="addTextBtn" type="button">🔤 Text</button>
+          <input id="floatingTextInput" type="text" placeholder="M / Bangladesh..." style="width:130px;border:1px solid #e1e5ed;border-radius:7px;padding:6px 7px;font-size:11px">
+          <button class="btn btn-light" id="addFloatingTextBtn" type="button">＋ Add</button>
+        </div>
+
         <div class="tool-group shape-tools">
           <button class="btn btn-draw" id="shapeModeBtn" type="button">△ আকার</button>
           <select id="shapeType" aria-label="জ্যামিতিক আকার"><optgroup label="জ্যামিতি সরঞ্জাম"><option value="ray">রশ্মি (শুরু বিন্দুসহ)</option><option value="segment">রেখাংশ (দুই প্রান্তে বিন্দু)</option><option value="point">বিন্দু</option><option value="angle">কোণ (ডিগ্রিসহ)</option><option value="ruler">স্কেল (cm)</option><option value="protractor">চাঁদা (প্রটেক্টর)</option></optgroup><option value="line">সরলরেখা</option><option value="arrow">তীর</option><option value="darrow">দুই মুখী তীর</option><option value="rect">আয়তক্ষেত্র</option><option value="square">বর্গক্ষেত্র</option><option value="rounded">গোল কোণা আয়ত</option><option value="circle">বৃত্ত</option><option value="ellipse">উপবৃত্ত</option><option value="semicircle">অর্ধবৃত্ত</option><option value="triangle">ত্রিভুজ (সমদ্বিবাহু)</option><option value="eqtriangle">সমবাহু ত্রিভুজ</option><option value="rtriangle">সমকোণী ত্রিভুজ</option><option value="rhombus">রম্বস</option><option value="parallelogram">সামান্তরিক</option><option value="trapezoid">ট্রাপিজিয়াম</option><option value="pentagon">পঞ্চভুজ</option><option value="hexagon">ষড়ভুজ</option><option value="octagon">অষ্টভুজ</option><option value="star">তারা</option><option value="plus">যোগ চিহ্ন</option><option value="heart">হৃদয়</option></select>
@@ -122,7 +130,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- PDF: jsPDF + html2canvas -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="script.js"></script>
