@@ -276,7 +276,7 @@ document.addEventListener("pointerdown",e=>{
 
 async function waitFonts(){try{await document.fonts.ready}catch(e){}}
 
-/* ================= PDF DOWNLOAD (FIXED: image+text সহ) ================= */
+/* ================= PDF DOWNLOAD (v2 - white page fix) ================= */
 $("downloadBtn").onclick = async () => {
   const b = $("downloadBtn");
   b.disabled = true;
@@ -306,9 +306,17 @@ $("downloadBtn").onclick = async () => {
       };
       if (i > 0) pdf.addPage();
 
+      const isEmpty = !(d.html && d.html.trim()) &&
+                      !(d.drawing && d.drawing.length > 100) &&
+                      !(d.images && d.images.length) &&
+                      !(d.texts && d.texts.length);
+      if (isEmpty) continue;
+
       const pageEl = document.createElement("div");
       pageEl.style.cssText = [
-        "position:fixed", "left:-9999px", "top:0",
+        "position:fixed",
+        "left:0", "top:0",
+        "transform:translateX(100vw)",
         `width:210mm`, `height:297mm`,
         "background:#ffffff",
         "padding:" + topMargin + "mm " + rightMargin + "mm " + bottomMargin + "mm " + leftMargin + "mm",
@@ -382,23 +390,22 @@ $("downloadBtn").onclick = async () => {
       document.body.appendChild(pageEl);
       tempEls.push(pageEl);
 
-      await Promise.all([...pageEl.querySelectorAll("img")].map(img =>
-        img.decode ? img.decode().catch(() => {}) : new Promise(r => {
-          if (img.complete) r();
-          else { img.onload = r; img.onerror = r; }
-        })
-      ));
+      await Promise.all([...pageEl.querySelectorAll("img")].map(img => new Promise(resolve => {
+        if (img.complete && img.naturalWidth > 0) return resolve();
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+        setTimeout(resolve, 3000);
+      })));
 
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise(r => setTimeout(r, 150));
 
       const canvas = await html2canvas(pageEl, {
-        scale: 2,
+        scale: 1.5,
         backgroundColor: "#ffffff",
         useCORS: true,
         allowTaint: false,
-        logging: false,
-        windowWidth: pageEl.scrollWidth,
-        windowHeight: pageEl.scrollHeight
+        logging: false
       });
 
       const imgData = canvas.toDataURL("image/png");
