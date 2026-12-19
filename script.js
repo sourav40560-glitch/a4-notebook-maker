@@ -34,11 +34,11 @@ function capturePaper(el){
 }
 function snapshot(){[...pagesContainer.querySelectorAll(".paper")].forEach(el=>{const p=pages.find(x=>x.id===el.dataset.id);if(p)Object.assign(p,capturePaper(el))})}
 function persist(){localStorage.setItem(KEY,JSON.stringify({pages,activeId,leftMargin,rightMargin,topMargin,bottomMargin}))}
-function savePage(id){const el=pagesContainer.querySelector(`.paper[data-id="${id}"]`),p=pages.find(x=>x.id===id);if(!el||!p)return;const data=capturePaper(el);Object.assign(p,data,{saved:{...data,images:data.images.map(x=>({...x})),texts:data.texts.map(x=>({...x}))},editing:false});render();persist();notify("পৃষ্ঠা সংরক্ষণ হয়েছে। PDF-এ এই সংস্করণই থাকবে।")}
+function savePage(id){const el=pagesContainer.querySelector(`.paper[data-id="${id}"]`),p=pages.find(x=>x.id===id);if(!el||!p)return;const data=capturePaper(el);Object.assign(p,data,{saved:{...data,images:data.images.map(x=>({...x})),texts:data.texts.map(x=>({...x}))},editing:false});render();persist();notify("পৃষ্ঠা সংরক্ষণ হয়েছে ✅")}
 function editPage(id){const p=pages.find(x=>x.id===id);if(!p)return;p.editing=true;activeId=id;render();const el=activePaper();el?.scrollIntoView({behavior:"smooth",block:"center"});el?.querySelector(".paper-content")?.focus();notify("এখন পৃষ্ঠা সম্পাদনা করতে পারবে। শেষে Save চাপবে।")}
 function save(){clearTimeout(saveTimer);$("saveStatus").textContent="সেভ হচ্ছে...";saveTimer=setTimeout(()=>{try{snapshot();localStorage.setItem(KEY,JSON.stringify({pages,activeId,leftMargin,rightMargin,topMargin,bottomMargin}));$("saveStatus").textContent="✓ সেভ হয়েছে"}catch(e){$("saveStatus").textContent="সেভ হয়নি (স্টোরেজ পূর্ণ)"}},350)}
 function restore(){try{let d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.pages)&&d.pages.length){pages=d.pages.map(p=>{const current={html:p.html||"",drawing:p.drawing||"",images:Array.isArray(p.images)?p.images:[],texts:Array.isArray(p.texts)?p.texts:[]};return {id:p.id||uid(),...current,saved:p.saved||{...current,images:current.images.map(x=>({...x})),texts:current.texts.map(x=>({...x}))},editing:false}});leftMargin=clampMargin(d.leftMargin??20);rightMargin=clampMargin(d.rightMargin??20);topMargin=clampMargin(d.topMargin??20);bottomMargin=clampMargin(d.bottomMargin??20);activeId=d.activeId||pages[0].id;return}}catch(e){}pages=[{id:uid(),html:"",drawing:"",images:[],texts:[],saved:{html:"",drawing:"",images:[],texts:[]},editing:true}];activeId=pages[0].id}
-function setupCanvas(canvas,data){const ctx=canvas.getContext("2d");const rect=canvas.getBoundingClientRect();const ratio=2;canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio);ctx.scale(ratio,ratio);if(data){const img=new Image();img.onload=()=>ctx.drawImage(img,0,0,rect.width,rect.height);img.src=data}}
+function setupCanvas(canvas,data){const ctx=canvas.getContext("2d");const cw=canvas.offsetWidth,ch=canvas.offsetHeight,ratio=2;canvas.width=Math.round(cw*ratio);canvas.height=Math.round(ch*ratio);ctx.scale(ratio,ratio);if(data){const img=new Image();img.onload=()=>{ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(img,0,0,canvas.width,canvas.height);ctx.restore()};img.src=data}}
 
 function render(){pagesContainer.innerHTML="";pageList.innerHTML="";
  pages.forEach((p,i)=>{const el=document.createElement("article");el.className="paper";el.dataset.id=p.id;el.style.setProperty("--left-margin",leftMargin+"mm");el.style.setProperty("--right-margin",rightMargin+"mm");el.style.setProperty("--top-margin",topMargin+"mm");el.style.setProperty("--bottom-margin",bottomMargin+"mm");el.innerHTML=`<div class="paper-actions"><button class="paper-action save-page" type="button">Save</button> <button class="paper-action edit-page" type="button">Edit</button> <button class="paper-action del" type="button">পৃষ্ঠা মুছুন</button></div><div class="paper-content" contenteditable="${p.editing?"true":"false"}" spellcheck="true"></div><div class="image-layer"></div><canvas class="drawing-canvas"></canvas><div class="page-number">${i+1}</div>`;
@@ -122,7 +122,7 @@ function drawShape(ctx,type,x1,y1,x2,y2,lock,fill,dashed,color,fillColor,lw){
   case"heart":ctx.moveTo(cx,y+h);ctx.bezierCurveTo(x-w*.2,y+h*.55,x+w*.1,y-h*.1,cx,y+h*.28);ctx.bezierCurveTo(x+w*.9,y-h*.1,x+w*1.2,y+h*.55,cx,y+h);ctx.closePath();break;
  }
  if(fill)ctx.fill();ctx.stroke();ctx.restore()}
-function pt(e,cv){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+function pt(e,cv){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*(cv.offsetWidth/(r.width||1)),(e.clientY-r.top)*(cv.offsetHeight/(r.height||1))]}
 pagesContainer.addEventListener("pointerdown",e=>{let canvas=e.target.closest("canvas");if(!canvas||mode==="text")return;drawing=true;moved=false;curCanvas=canvas;canvas.setPointerCapture(e.pointerId);const ctx=canvas.getContext("2d");pushUndo(canvas);const [x,y]=pt(e,canvas);
  if(mode==="shape"){startPt=[x,y];baseImg=ctx.getImageData(0,0,canvas.width,canvas.height);if($("shapeType").value==="point"){drawShape(ctx,"point",x,y,x,y,false,false,false,$("drawColor").value,$("fillColor").value,Number($("brushSize").value));moved=true}return}
  ctx.beginPath();ctx.moveTo(x,y);ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash([]);ctx.lineWidth=Number($("brushSize").value);ctx.strokeStyle=eraser?"#ffffff":$("drawColor").value;ctx.globalCompositeOperation=eraser?"destination-out":"source-over";ctx.lineTo(x+.1,y+.1);ctx.stroke()});
@@ -276,154 +276,79 @@ document.addEventListener("pointerdown",e=>{
 
 async function waitFonts(){try{await document.fonts.ready}catch(e){}}
 
-/* ================= PDF DOWNLOAD (v2 - white page fix) ================= */
-$("downloadBtn").onclick = async () => {
-  const b = $("downloadBtn");
-  b.disabled = true;
-  b.textContent = "PDF তৈরি হচ্ছে...";
-  let tempEls = [];
-  try {
-    try { await document.fonts.ready; } catch (e) {}
-    try {
-      await document.fonts.load('14pt "Noto Sans Bengali"');
-      await document.fonts.load('14pt "Noto Sans"');
-    } catch (e) {}
-
-    if (!window.jspdf || !window.html2canvas) throw new Error("PDF library missing");
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-    const PW = 210, PH = 297;
-    const contentW = PW - leftMargin - rightMargin;
-    const contentH = PH - topMargin - bottomMargin;
-    const PX_TO_MM = 210 / 794;
-
-    for (let i = 0; i < pages.length; i++) {
-      const p = pages[i];
-      const d = p.saved || {
-        html: p.html || "", drawing: p.drawing || "",
-        images: p.images || [], texts: p.texts || []
-      };
-      if (i > 0) pdf.addPage();
-
-      const isEmpty = !(d.html && d.html.trim()) &&
-                      !(d.drawing && d.drawing.length > 100) &&
-                      !(d.images && d.images.length) &&
-                      !(d.texts && d.texts.length);
-      if (isEmpty) continue;
-
-      const pageEl = document.createElement("div");
-      pageEl.style.cssText = [
-        "position:fixed",
-        "left:0", "top:0",
-        "transform:translateX(100vw)",
-        `width:210mm`, `height:297mm`,
-        "background:#ffffff",
-        "padding:" + topMargin + "mm " + rightMargin + "mm " + bottomMargin + "mm " + leftMargin + "mm",
-        "box-sizing:border-box",
-        "overflow:hidden",
-        "font-family:'Noto Sans Bengali','Noto Sans',sans-serif",
-        "font-size:14pt", "line-height:1.65",
-        "color:#111827",
-        "z-index:-1"
-      ].join(";");
-
-      const textDiv = document.createElement("div");
-      textDiv.style.cssText = [
-        "width:100%", "height:100%",
-        "white-space:pre-wrap", "overflow-wrap:anywhere",
-        "word-break:break-word",
-        "outline:none", "border:0", "padding:0", "margin:0",
-        "font-family:'Noto Sans Bengali','Noto Sans',sans-serif",
-        "font-size:14pt", "line-height:1.65", "color:#111827"
-      ].join(";");
-      textDiv.innerHTML = d.html || "";
-      pageEl.appendChild(textDiv);
-
-      if (d.drawing) {
-        const img = document.createElement("img");
-        img.src = d.drawing;
-        img.style.cssText = [
-          "position:absolute",
-          `left:${leftMargin}mm`, `top:${topMargin}mm`,
-          `width:${contentW}mm`, `height:${contentH}mm`,
-          "pointer-events:none"
-        ].join(";");
-        pageEl.appendChild(img);
-      }
-
-      if (d.images && d.images.length) {
-        for (const im of d.images) {
-          const img = document.createElement("img");
-          img.src = im.src;
-          img.style.cssText = [
-            "position:absolute",
-            `left:${leftMargin + im.x * PX_TO_MM}mm`,
-            `top:${topMargin + im.y * PX_TO_MM}mm`,
-            `width:${im.w * PX_TO_MM}mm`,
-            `height:${im.h * PX_TO_MM}mm`,
-            "pointer-events:none"
-          ].join(";");
-          pageEl.appendChild(img);
-        }
-      }
-
-      if (d.texts && d.texts.length) {
-        for (const t of d.texts) {
-          const tEl = document.createElement("div");
-          tEl.textContent = t.text || "";
-          tEl.style.cssText = [
-            "position:absolute",
-            `left:${leftMargin + t.x * PX_TO_MM}mm`,
-            `top:${topMargin + t.y * PX_TO_MM}mm`,
-            `font-family:${t.font || "'Noto Sans Bengali',sans-serif"}`,
-            `font-size:${(t.size || 24) * PX_TO_MM}mm`,
-            `font-weight:${t.weight || 600}`,
-            `color:${t.color || "#111827"}`,
-            "line-height:1.2", "white-space:pre",
-            "pointer-events:none"
-          ].join(";");
-          pageEl.appendChild(tEl);
-        }
-      }
-
-      document.body.appendChild(pageEl);
-      tempEls.push(pageEl);
-
-      await Promise.all([...pageEl.querySelectorAll("img")].map(img => new Promise(resolve => {
-        if (img.complete && img.naturalWidth > 0) return resolve();
-        img.onload = () => resolve();
-        img.onerror = () => resolve();
-        setTimeout(resolve, 3000);
-      })));
-
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await new Promise(r => setTimeout(r, 150));
-
-      const canvas = await html2canvas(pageEl, {
-        scale: 1.5,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        allowTaint: false,
-        logging: false
-      });
-
-      const imgData = canvas.toDataURL("image/png");
-      pdf.addImage(imgData, "PNG", 0, 0, PW, PH, undefined, "FAST");
-
-      pageEl.remove();
-      tempEls = tempEls.filter(x => x !== pageEl);
+/* ================= PDF DOWNLOAD (দ্রুত + সব পৃষ্ঠা + ছবি সঠিক) ================= */
+const MM_PX=96/25.4;
+function loadImg(src){return new Promise(res=>{if(!src)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src})}
+function hasText(html){const t=document.createElement("div");t.innerHTML=html||"";return !!t.textContent.trim()}
+async function renderTextLayer(html){
+  const pageEl=document.createElement("div");
+  pageEl.style.cssText=`position:fixed;left:-9999px;top:0;width:210mm;height:297mm;background:transparent;padding:${topMargin}mm ${rightMargin}mm ${bottomMargin}mm ${leftMargin}mm;box-sizing:border-box;overflow:hidden;z-index:-1`;
+  const td=document.createElement("div");
+  td.className="pdf-text";
+  td.style.cssText="width:100%;height:100%;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-family:'Noto Sans Bengali','Noto Sans',sans-serif;font-size:14pt;line-height:1.65;color:#111827;margin:0;padding:0";
+  td.innerHTML=html;
+  pageEl.appendChild(td);
+  document.body.appendChild(pageEl);
+  try{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    return await html2canvas(pageEl,{scale:2,backgroundColor:null,useCORS:true,logging:false,scrollX:0,scrollY:0});
+  }finally{pageEl.remove()}
+}
+async function composePage(d){
+  const S=2,W=Math.round(210*MM_PX*S),H=Math.round(297*MM_PX*S);
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const ctx=cv.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  // ১) লেখা
+  if(hasText(d.html)){const tl=await renderTextLayer(d.html);ctx.drawImage(tl,0,0,W,H)}
+  // ২) ছবি (পৃষ্ঠার কোণা থেকে মাপা, মার্জিন যোগ হবে না)
+  for(const im of (d.images||[])){
+    const img=await loadImg(im.src);
+    if(img)ctx.drawImage(img,im.x*S,im.y*S,im.w*S,im.h*S);
+  }
+  // ৩) আঁকা
+  const dr=await loadImg(d.drawing);
+  if(dr)ctx.drawImage(dr,leftMargin*MM_PX*S,topMargin*MM_PX*S,(210-leftMargin-rightMargin)*MM_PX*S,(297-topMargin-bottomMargin)*MM_PX*S);
+  // ৪) ভাসমান টেক্সট
+  for(const t of (d.texts||[])){
+    const size=(t.size||24)*S,lh=size*1.2;
+    ctx.save();
+    ctx.font=`${t.weight||600} ${size}px ${t.font||"'Noto Sans Bengali',sans-serif"}`;
+    ctx.fillStyle=t.color||"#111827";ctx.textBaseline="middle";ctx.textAlign="left";
+    String(t.text||"").split("\n").forEach((line,i)=>ctx.fillText(line,(t.x+4)*S,(t.y+2)*S+lh*i+lh/2));
+    ctx.restore();
+  }
+  return cv;
+}
+$("downloadBtn").onclick=async()=>{
+  const b=$("downloadBtn");
+  if(b.disabled)return;
+  b.disabled=true;b.textContent="PDF তৈরি হচ্ছে...";
+  try{
+    if(!window.jspdf||!window.html2canvas)throw new Error("PDF library missing");
+    snapshot(); // সব পৃষ্ঠার বর্তমান অবস্থা (Save না চাপলেও)
+    try{
+      await document.fonts.ready;
+      await Promise.all([document.fonts.load('400 20px "Noto Sans Bengali"','অআক'),document.fonts.load('600 20px "Noto Sans Bengali"','অআক'),document.fonts.load('400 20px "Noto Sans"','Aa'),document.fonts.load('600 20px "Noto Sans"','Aa')]);
+    }catch(e){}
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
+    for(let i=0;i<pages.length;i++){
+      b.textContent=`PDF তৈরি হচ্ছে (${bangla(i+1)}/${bangla(pages.length)})`;
+      const p=pages[i];
+      const cv=await composePage({html:p.html||"",drawing:p.drawing||"",images:p.images||[],texts:p.texts||[]});
+      if(i>0)pdf.addPage();
+      pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,210,297,undefined,"FAST");
+      cv.width=cv.height=1;
+      await new Promise(r=>setTimeout(r,0));
     }
-
     pdf.save("my-a4-notebook.pdf");
-    notify("PDF ডাউনলোড হয়েছে ✅");
-  } catch (e) {
+    notify("PDF ডাউনলোড হয়েছে ✅ (সব পৃষ্ঠা)");
+  }catch(e){
     console.error(e);
     notify("PDF তৈরি হয়নি");
-  } finally {
-    tempEls.forEach(x => { try { x.remove(); } catch (err) {} });
-    b.disabled = false;
-    b.textContent = "PDF ডাউনলোড";
+  }finally{
+    b.disabled=false;b.textContent="PDF ডাউনলোড";
   }
 };
 
