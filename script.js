@@ -33,11 +33,36 @@ function capturePaper(el){
   };
 }
 function snapshot(){[...pagesContainer.querySelectorAll(".paper")].forEach(el=>{const p=pages.find(x=>x.id===el.dataset.id);if(p)Object.assign(p,capturePaper(el))})}
-function persist(){localStorage.setItem(KEY,JSON.stringify({pages,activeId,leftMargin,rightMargin,topMargin,bottomMargin}))}
-function savePage(id){const el=pagesContainer.querySelector(`.paper[data-id="${id}"]`),p=pages.find(x=>x.id===id);if(!el||!p)return;const data=capturePaper(el);Object.assign(p,data,{saved:{...data,images:data.images.map(x=>({...x})),texts:data.texts.map(x=>({...x}))},editing:false});render();persist();notify("পৃষ্ঠা সংরক্ষণ হয়েছে ✅")}
+/* ===== স্টোরেজ: IndexedDB (বড়, ছবির জন্য নিরাপদ) + localStorage ব্যাকআপ ===== */
+let idbP=null;
+function idb(){if(!idbP)idbP=new Promise((res,rej)=>{try{const r=indexedDB.open("a4_notebook_db",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return idbP}
+async function kvSet(k,v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+async function kvGet(k){const db=await idb();return new Promise((res,rej)=>{const r=db.transaction("kv").objectStore("kv").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function buildState(){return {pages:pages.map(p=>({id:p.id,html:p.html,drawing:p.drawing,images:p.images,texts:p.texts})),activeId,leftMargin,rightMargin,topMargin,bottomMargin}}
+async function persist(){
+  const data=buildState();let ok=false;
+  try{await kvSet(KEY,JSON.stringify(data));ok=true}catch(e){console.error("IndexedDB",e)}
+  try{localStorage.setItem(KEY,JSON.stringify(data));ok=true}catch(e){}
+  if(!ok)throw new Error("storage failed");
+}
+async function savePage(id){const el=pagesContainer.querySelector(`.paper[data-id="${id}"]`),p=pages.find(x=>x.id===id);if(!el||!p)return;snapshot();p.editing=false;render();try{await persist();$("saveStatus").textContent="✓ সেভ হয়েছে";notify("পৃষ্ঠা সংরক্ষণ হয়েছে ✅")}catch(e){$("saveStatus").textContent="সেভ হয়নি";notify("সেভ হয়নি — ব্রাউজারের স্টোরেজ পূর্ণ বা বন্ধ")}}
 function editPage(id){const p=pages.find(x=>x.id===id);if(!p)return;p.editing=true;activeId=id;render();const el=activePaper();el?.scrollIntoView({behavior:"smooth",block:"center"});el?.querySelector(".paper-content")?.focus();notify("এখন পৃষ্ঠা সম্পাদনা করতে পারবে। শেষে Save চাপবে।")}
-function save(){clearTimeout(saveTimer);$("saveStatus").textContent="সেভ হচ্ছে...";saveTimer=setTimeout(()=>{try{snapshot();localStorage.setItem(KEY,JSON.stringify({pages,activeId,leftMargin,rightMargin,topMargin,bottomMargin}));$("saveStatus").textContent="✓ সেভ হয়েছে"}catch(e){$("saveStatus").textContent="সেভ হয়নি (স্টোরেজ পূর্ণ)"}},350)}
-function restore(){try{let d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.pages)&&d.pages.length){pages=d.pages.map(p=>{const current={html:p.html||"",drawing:p.drawing||"",images:Array.isArray(p.images)?p.images:[],texts:Array.isArray(p.texts)?p.texts:[]};return {id:p.id||uid(),...current,saved:p.saved||{...current,images:current.images.map(x=>({...x})),texts:current.texts.map(x=>({...x}))},editing:false}});leftMargin=clampMargin(d.leftMargin??20);rightMargin=clampMargin(d.rightMargin??20);topMargin=clampMargin(d.topMargin??20);bottomMargin=clampMargin(d.bottomMargin??20);activeId=d.activeId||pages[0].id;return}}catch(e){}pages=[{id:uid(),html:"",drawing:"",images:[],texts:[],saved:{html:"",drawing:"",images:[],texts:[]},editing:true}];activeId=pages[0].id}
+function save(){clearTimeout(saveTimer);$("saveStatus").textContent="সেভ হচ্ছে...";saveTimer=setTimeout(async()=>{try{snapshot();await persist();$("saveStatus").textContent="✓ সেভ হয়েছে"}catch(e){$("saveStatus").textContent="সেভ হয়নি (স্টোরেজ পূর্ণ)"}},350)}
+function flushSave(){try{clearTimeout(saveTimer);snapshot();persist().catch(()=>{})}catch(e){}}
+window.addEventListener("pagehide",flushSave);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushSave()});
+function blankPage(){return {id:uid(),html:"",drawing:"",images:[],texts:[],editing:true}}
+async function restore(){
+  let d=null;
+  try{const raw=await kvGet(KEY);if(raw)d=JSON.parse(raw)}catch(e){}
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  if(d&&Array.isArray(d.pages)&&d.pages.length){
+    pages=d.pages.map(p=>({id:p.id||uid(),html:p.html||"",drawing:p.drawing||"",images:Array.isArray(p.images)?p.images:[],texts:Array.isArray(p.texts)?p.texts:[],editing:false}));
+    leftMargin=clampMargin(d.leftMargin??20);rightMargin=clampMargin(d.rightMargin??20);topMargin=clampMargin(d.topMargin??20);bottomMargin=clampMargin(d.bottomMargin??20);
+    activeId=pages.some(x=>x.id===d.activeId)?d.activeId:pages[0].id;return;
+  }
+  pages=[blankPage()];activeId=pages[0].id;
+}
 function setupCanvas(canvas,data){const ctx=canvas.getContext("2d");const cw=canvas.offsetWidth,ch=canvas.offsetHeight,ratio=2;canvas.width=Math.round(cw*ratio);canvas.height=Math.round(ch*ratio);ctx.scale(ratio,ratio);if(data){const img=new Image();img.onload=()=>{ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(img,0,0,canvas.width,canvas.height);ctx.restore()};img.src=data}}
 
 function render(){pagesContainer.innerHTML="";pageList.innerHTML="";
@@ -48,14 +73,14 @@ function render(){pagesContainer.innerHTML="";pageList.innerHTML="";
  });$("pageCount").textContent=bangla(pages.length)+"টি পৃষ্ঠা";applyMargins();updateThumbs();applyMode()}
 function updateThumbs(){[...pageList.children].forEach((t,i)=>t.classList.toggle("active",pages[i]?.id===activeId))}
 function activePaper(){return pagesContainer.querySelector(`.paper[data-id="${activeId}"]`)}
-function addPage(){snapshot();let p={id:uid(),html:"",drawing:"",images:[],texts:[],saved:{html:"",drawing:"",images:[],texts:[]},editing:true};pages.push(p);activeId=p.id;render();save();activePaper()?.querySelector(".paper-content").focus();activePaper()?.scrollIntoView({behavior:"smooth",block:"center"})}
+function addPage(){snapshot();let p=blankPage();pages.push(p);activeId=p.id;render();save();activePaper()?.querySelector(".paper-content").focus();activePaper()?.scrollIntoView({behavior:"smooth",block:"center"})}
 function applyMode(){pagesContainer.querySelectorAll(".paper").forEach(p=>p.classList.toggle("draw-mode",mode!=="text"&&pages.find(x=>x.id===p.dataset.id)?.editing));$("textModeBtn").classList.toggle("active",mode==="text");$("drawModeBtn").classList.toggle("active",mode==="draw");$("shapeModeBtn").classList.toggle("active",mode==="shape")}
 
 $("addPageBtn").onclick=addPage;$("addPageBottomBtn").onclick=addPage;
 pagesContainer.addEventListener("focusin",e=>{let p=e.target.closest(".paper");if(p){activeId=p.dataset.id;updateThumbs()}});
 pagesContainer.addEventListener("input",e=>{if(e.target.matches(".paper-content"))save()});
 pagesContainer.addEventListener("click",e=>{let p=e.target.closest(".paper");if(!p)return;if(e.target.closest(".save-page")){savePage(p.dataset.id);return}if(e.target.closest(".edit-page")){editPage(p.dataset.id);return}if(e.target.closest(".del")){if(pages.length===1){notify("কমপক্ষে একটি পৃষ্ঠা রাখতে হবে");return}snapshot();pages=pages.filter(x=>x.id!==p.dataset.id);if(activeId===p.dataset.id)activeId=pages[0].id;render();save()}});
-$("clearBtn").onclick=()=>{if(!confirm("সব পৃষ্ঠার লেখা, আঁকা, ছবি ও টেক্সট মুছবে?"))return;pages=pages.map(p=>({...p,html:"",drawing:"",images:[],texts:[],saved:{html:"",drawing:"",images:[],texts:[]},editing:true}));render();save()};
+$("clearBtn").onclick=()=>{if(!confirm("সব পৃষ্ঠার লেখা, আঁকা, ছবি ও টেক্সট মুছবে?"))return;pages=pages.map(p=>({id:p.id,html:"",drawing:"",images:[],texts:[],editing:true}));render();save()};
 $("textModeBtn").onclick=()=>{mode="text";applyMode();activePaper()?.querySelector(".paper-content").focus()};
 $("drawModeBtn").onclick=()=>{eraser=false;$("eraserBtn").classList.remove("active");mode="draw";applyMode();notify("এখন পৃষ্ঠায় আঙুল বা মাউস দিয়ে আঁকতে পারবে")};
 $("eraserBtn").onclick=()=>{if(mode!=="draw"){mode="draw";applyMode()}eraser=!eraser;$("eraserBtn").classList.toggle("active",eraser);notify(eraser?"ইরেজার চালু":"পেন চালু")};
@@ -353,10 +378,9 @@ $("downloadBtn").onclick=async()=>{
 };
 
 /* Init */
-restore();render();
+(async()=>{await restore();render();$("saveStatus").textContent="✓ সেভ হয়েছে"})();
 $("leftMargin").onchange=e=>updateMargin("left",e.target.value);
 $("rightMargin").onchange=e=>updateMargin("right",e.target.value);
 $("topMargin").onchange=e=>updateMargin("top",e.target.value);
 $("bottomMargin").onchange=e=>updateMargin("bottom",e.target.value);
 $("resetMarginsBtn").onclick=()=>{leftMargin=20;rightMargin=20;topMargin=20;bottomMargin=20;applyMargins();pagesContainer.querySelectorAll(".drawing-canvas").forEach(c=>{const data=c.toDataURL("image/png");setupCanvas(c,data)});save()};
-$("saveStatus").textContent="✓ সেভ হয়েছে";
