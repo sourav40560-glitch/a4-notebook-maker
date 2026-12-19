@@ -26,3 +26,5 @@
 .floating-text.sel .ft-handle,.floating-text.sel .ft-del{display:block}
 .paper.draw-mode .floating-text{pointer-events:none}
 @media print{.floating-text{outline:none!important}.floating-text .ft-handle,.floating-text .ft-del{display:none!important}}
+.pdf-text p{margin:0 0 .45em}
+.paper:not(.page-editing) .floating-text{pointer-events:none}
